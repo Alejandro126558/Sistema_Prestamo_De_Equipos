@@ -512,6 +512,103 @@ input {
     line-height: 1.55;
 }
 
+.csv-guidance {
+    margin-top: 18px;
+    padding: 13px 15px;
+    border: 1px solid #e1e8f2;
+    border-radius: 6px;
+    background: #f8faff;
+}
+
+.csv-guidance p {
+    margin: 0;
+    color: #566170;
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.csv-guidance p + p {
+    margin-top: 8px;
+}
+
+.csv-preview {
+    padding: 16px 0 18px;
+}
+
+.csv-preview h3 {
+    margin: 0 0 7px;
+    font-size: 14px;
+}
+
+.csv-preview > p {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.csv-preview > p.is-error {
+    color: #a33434;
+}
+
+.csv-preview[hidden],
+[data-preview-table-wrap][hidden] {
+    display: none;
+}
+
+.csv-preview table {
+    min-width: 620px;
+}
+
+.loan-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.loan-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.loan-field label {
+    color: #35404d;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.loan-field select,
+.loan-field input {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #cfd7e2;
+    border-radius: 5px;
+    background: #fff;
+    color: #252a31;
+    font-size: 13px;
+}
+
+.loan-field small {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.loan-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 .reference-details {
     margin-bottom: 18px;
     padding: 15px 20px;
@@ -731,6 +828,18 @@ td {
     .file-name {
         width: 100%;
         max-width: none;
+    }
+
+    .loan-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .loan-form-actions {
+        flex-direction: column;
+    }
+
+    .loan-form-actions .button {
+        width: 100%;
     }
 
     .reference-grid {

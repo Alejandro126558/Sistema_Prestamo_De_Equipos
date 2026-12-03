@@ -24,7 +24,7 @@
         <div class="section-heading">
             <div>
                 <h2 id="import-users-title">Seleccionar archivo</h2>
-                <p>El CSV debe contener los campos de la tabla USUARIO indicados en el PDF.</p>
+                <p>Un CSV es un archivo de texto que organiza registros en filas y campos separados por coma o punto y coma.</p>
             </div>
             <span class="csv-badge">CSV · hasta 500 filas</span>
         </div>
@@ -52,18 +52,32 @@
             <a class="button button-quiet" href="<?= e($baseUrl) ?>/index.php?pagina=usuarios">Cancelar</a>
         </form>
 
-        <p class="form-help">
-            Encabezados requeridos: Id_usu, nom_usu, Apel_usu, ficha_usu, correo_usu, Rol_usu e Id_estado_usu.
-            ficha_usu y correo_usu pueden quedar vacíos. El estado vacío se registra como Activo.
-        </p>
-        <p class="form-help">
-            La estructura del PDF no incluye contraseña. Los usuarios importados no tendrán acceso al inicio de sesión
-            hasta que se les asigne una contraseña.
-        </p>
+        <div class="csv-guidance">
+            <p><strong>Qué valida el sistema:</strong> archivo CSV de hasta 2 MB y 500 filas; encabezados requeridos, filas con el mismo número de columnas, documentos no repetidos en el archivo ni ya registrados, roles existentes y fichas existentes cuando se indiquen.</p>
+            <p><strong>Valores:</strong> Id_usu (máximo 20 caracteres), nom_usu (máximo 120) y Rol_usu son obligatorios. Apel_usu puede quedar vacío; ficha_usu y correo_usu también (si se escribe un correo, debe ser válido y no superar 150 caracteres). Id_estado_usu puede quedar vacío (se asigna Activo) o ser Activo/Inactivo.</p>
+            <p><strong>Importante:</strong> todos los encabezados deben estar presentes aunque el valor de un campo sea opcional. Los aprendices se registran para identificarlos en el módulo de préstamos y no necesitan contraseña para este proceso; el acceso al panel está reservado al instructor.</p>
+        </div>
     </section>
 
     <details class="reference-details">
-        <summary>Consultar identificadores válidos</summary>
+        <summary>Consultar identificadores válidos y vista previa del CSV</summary>
+        <section class="csv-preview" data-csv-preview data-csv-kind="usuarios" hidden aria-live="polite">
+            <h3>Vista previa de campos reconocidos</h3>
+            <p data-preview-status>Selecciona un archivo CSV para ver cómo se interpretan sus encabezados y una fila de ejemplo.</p>
+            <div class="table-wrap" data-preview-table-wrap hidden>
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Campo esperado</th>
+                        <th>Encabezado detectado</th>
+                        <th>Ejemplo de valor</th>
+                        <th>Valor obligatorio</th>
+                    </tr>
+                    </thead>
+                    <tbody data-preview-rows></tbody>
+                </table>
+            </div>
+        </section>
         <div class="reference-grid">
             <section>
                 <h3>Roles</h3>

@@ -13,9 +13,11 @@ require_once __DIR__ . '/app/helpers.php';
 require_once __DIR__ . '/app/CsvReader.php';
 require_once __DIR__ . '/app/models/Usuario.php';
 require_once __DIR__ . '/app/models/Equipo.php';
+require_once __DIR__ . '/app/models/Prestamo.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
 require_once __DIR__ . '/app/controllers/EquipoController.php';
 require_once __DIR__ . '/app/controllers/UsuarioController.php';
+require_once __DIR__ . '/app/controllers/PrestamoController.php';
 
 $baseUrl = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 if ($baseUrl === '.') {
@@ -33,6 +35,7 @@ try {
 $autenticacion = new AuthController(new Usuario($conexion));
 $equiposController = new EquipoController(new Equipo($conexion));
 $usuarioController = new UsuarioController(new Usuario($conexion));
+$prestamoController = new PrestamoController(new Prestamo($conexion));
 $csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 $errorMessage = '';
 $documento = '';
@@ -163,6 +166,47 @@ if ($metodoPost) {
 
         header('Location: ' . $baseUrl . '/index.php?pagina=usuarios');
         exit;
+    } elseif ($accion === 'registrar_prestamo') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        $documentoAprendiz = is_string($_POST['documento_aprendiz'] ?? null)
+            ? trim($_POST['documento_aprendiz'])
+            : '';
+        $serialEquipo = is_string($_POST['serial'] ?? null) ? trim($_POST['serial']) : '';
+        $fechaDevolucion = is_string($_POST['fecha_devolucion'] ?? null)
+            ? trim($_POST['fecha_devolucion'])
+            : '';
+        $documentoInstructor = is_string($_SESSION['usuario']['documento'] ?? null)
+            ? $_SESSION['usuario']['documento']
+            : '';
+
+        try {
+            $idPrestamo = $prestamoController->registrar(
+                $documentoAprendiz,
+                $serialEquipo,
+                $fechaDevolucion,
+                $documentoInstructor
+            );
+            $_SESSION['flash'] = [
+                'tipo' => 'success',
+                'mensaje' => "El préstamo #{$idPrestamo} quedó registrado correctamente.",
+            ];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo registrar el préstamo. Revisa los datos e inténtalo nuevamente.',
+            ];
+        }
+
+        $destino = $_SESSION['flash']['tipo'] === 'error' ? 'solicitar_prestamo' : 'prestamos';
+        header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
+        exit;
     } elseif ($accion === 'importar_equipos') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -242,6 +286,7 @@ $paginasPermitidas = [
     'usuarios',
     'importar_usuarios',
     'prestamos',
+    'solicitar_prestamo',
     'devoluciones',
     'multas',
 ];
@@ -254,10 +299,17 @@ $nombresModulos = [
     'devoluciones' => 'Devoluciones',
     'multas' => 'Multas',
 ];
+$datosPrestamos = [];
+$opcionesPrestamo = [
+    'aprendices' => [],
+    'equipos' => [],
+    'fechaMinima' => '',
+];
 $pageTitle = $estaAutenticado
     ? (match ($pagina) {
         'importar_equipos' => 'Importar equipos',
         'importar_usuarios' => 'Importar usuarios',
+        'solicitar_prestamo' => 'Solicitar préstamo',
         default => $nombresModulos[$pagina] ?? 'Equipos',
     } . ' | Sistema de préstamo')
     : 'Iniciar sesión | Sistema de préstamo';
@@ -266,14 +318,18 @@ if ($estaAutenticado) {
     try {
         if (in_array($pagina, ['usuarios', 'importar_usuarios'], true)) {
             $datosUsuarios = $usuarioController->obtenerDatos();
+        } elseif ($pagina === 'prestamos') {
+            $datosPrestamos = $prestamoController->obtenerListado();
+        } elseif ($pagina === 'solicitar_prestamo') {
+            $opcionesPrestamo = $prestamoController->obtenerOpcionesFormulario();
         } else {
             $datosEquipos = $equiposController->obtenerDatos();
         }
     } catch (PDOException $error) {
         error_log($error->getMessage());
-            $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
-            $datosUsuarios = ['usuarios' => [], 'referencias' => ['roles' => [], 'formaciones' => []]];
-        $errorMessage = 'No se pudo cargar el inventario. Inténtalo nuevamente.';
+        $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
+        $datosUsuarios = ['usuarios' => [], 'referencias' => ['roles' => [], 'formaciones' => []]];
+        $errorMessage = 'No se pudo cargar la información del módulo. Inténtalo nuevamente.';
     }
 
     require __DIR__ . '/app/views/layouts/header.php';
@@ -288,6 +344,12 @@ if ($estaAutenticado) {
         } elseif ($pagina === 'usuarios') {
             $usuarios = $datosUsuarios['usuarios'];
             require __DIR__ . '/app/views/usuarios/listar.php';
+    } elseif ($pagina === 'prestamos') {
+        $prestamos = $datosPrestamos;
+        require __DIR__ . '/app/views/prestamos/listar.php';
+    } elseif ($pagina === 'solicitar_prestamo') {
+        $opciones = $opcionesPrestamo;
+        require __DIR__ . '/app/views/prestamos/registrar.php';
     } elseif (isset($nombresModulos[$pagina])) {
         $nombreModulo = $nombresModulos[$pagina];
         require __DIR__ . '/app/views/modulos/pendiente.php';

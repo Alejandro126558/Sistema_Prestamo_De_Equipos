@@ -24,7 +24,7 @@
         <div class="section-heading">
             <div>
                 <h2 id="import-title">Seleccionar archivo</h2>
-                <p>No se permite el registro manual desde este formulario.</p>
+                <p>Un CSV es un archivo de texto que organiza registros en filas y campos separados por coma o punto y coma.</p>
             </div>
             <span class="csv-badge">CSV · hasta 500 filas</span>
         </div>
@@ -52,14 +52,32 @@
             <a class="button button-quiet" href="<?= e($baseUrl) ?>/index.php?pagina=equipos">Cancelar</a>
         </form>
 
-        <p class="form-help">
-            Usa los encabezados de la plantilla. Tipo, modelo y ambiente deben ser sus identificadores existentes;
-            deja Id_ambiente vacío si no aplica. Estado_pc puede ser Disponible o Mantenimiento.
-        </p>
+        <div class="csv-guidance">
+            <p><strong>Qué valida el sistema:</strong> archivo CSV de hasta 2 MB y 500 filas; encabezados requeridos, filas con el mismo número de columnas, serial y código de inventario no repetidos en el archivo ni registrados previamente, tipo y modelo existentes, y ambiente existente cuando se indique.</p>
+            <p><strong>Valores:</strong> serial, código de inventario, tipo y modelo son obligatorios. Id_ambiente y descripcion pueden quedar vacíos. Estado_pc puede quedar vacío (se asigna Disponible) o ser Disponible/Mantenimiento. No se puede importar un equipo como Prestado.</p>
+            <p><strong>Importante:</strong> todos los encabezados deben estar presentes aunque el valor de un campo sea opcional. Se aceptan separadores coma y punto y coma.</p>
+        </div>
     </section>
 
     <details class="reference-details">
-        <summary>Consultar identificadores válidos para el CSV</summary>
+        <summary>Consultar identificadores válidos y vista previa del CSV</summary>
+        <section class="csv-preview" data-csv-preview data-csv-kind="equipos" hidden aria-live="polite">
+            <h3>Vista previa de campos reconocidos</h3>
+            <p data-preview-status>Selecciona un archivo CSV para ver cómo se interpretan sus encabezados y una fila de ejemplo.</p>
+            <div class="table-wrap" data-preview-table-wrap hidden>
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Campo esperado</th>
+                        <th>Encabezado detectado</th>
+                        <th>Ejemplo de valor</th>
+                        <th>Valor obligatorio</th>
+                    </tr>
+                    </thead>
+                    <tbody data-preview-rows></tbody>
+                </table>
+            </div>
+        </section>
         <div class="reference-grid">
             <section>
                 <h3>Tipos de equipo</h3>

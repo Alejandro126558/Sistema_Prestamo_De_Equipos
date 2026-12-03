@@ -46,6 +46,7 @@ $estaAutenticado = isset($_SESSION['usuario']);
         $moduloActivo = match ($paginaActual) {
             'importar_equipos' => 'equipos',
             'importar_usuarios' => 'usuarios',
+            'solicitar_prestamo' => 'prestamos',
             default => $paginaActual,
         };
         ?>
