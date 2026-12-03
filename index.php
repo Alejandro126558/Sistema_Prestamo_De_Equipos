@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+session_set_cookie_params([
+    'httponly' => true,
+    'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+    'samesite' => 'Lax',
+]);
+session_start();
+
+require_once __DIR__ . '/app/helpers.php';
+require_once __DIR__ . '/app/models/Usuario.php';
+require_once __DIR__ . '/app/models/Equipo.php';
+require_once __DIR__ . '/app/controllers/AuthController.php';
+require_once __DIR__ . '/app/controllers/EquipoController.php';
+
+$baseUrl = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
+if ($baseUrl === '.') {
+    $baseUrl = '';
+}
+
+try {
+    $conexion = require __DIR__ . '/app/config/database.php';
+} catch (PDOException $error) {
+    error_log($error->getMessage());
+    http_response_code(500);
+    exit('No se pudo conectar con la base de datos. Revisa la configuración de XAMPP.');
+}
+
+$autenticacion = new AuthController(new Usuario($conexion));
+$equiposController = new EquipoController(new Equipo($conexion));
+$csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
+$errorMessage = '';
+$documento = '';
+$flashMessage = $_SESSION['flash'] ?? null;
+unset($_SESSION['flash']);
+
+$accion = $_POST['accion'] ?? '';
+$metodoPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+
+if ($metodoPost) {
+    $tokenEnviado = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
+
+    if (!hash_equals($csrfToken, $tokenEnviado)) {
+        $errorMessage = 'La solicitud expiró o no es válida. Recarga la página e inténtalo de nuevo.';
+    } elseif ($accion === 'login') {
+        $documento = is_string($_POST['documento'] ?? null)
+            ? trim($_POST['documento'])
+            : '';
+        $contrasena = is_string($_POST['contrasena'] ?? null)
+            ? $_POST['contrasena']
+            : '';
+
+        if ($documento === '' || $contrasena === '') {
+            $errorMessage = 'Ingresa tu documento y tu contraseña.';
+        } else {
+            try {
+                $usuario = $autenticacion->iniciarSesion($documento, $contrasena);
+            } catch (PDOException $error) {
+                error_log($error->getMessage());
+                $usuario = null;
+                $errorMessage = 'No se pudo validar el acceso. Inténtalo nuevamente.';
+            }
+
+            if ($usuario !== null) {
+                session_regenerate_id(true);
+                $_SESSION['usuario'] = $usuario;
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                header('Location: ' . $baseUrl . '/index.php?pagina=equipos');
+                exit;
+            }
+
+            if ($errorMessage === '') {
+                $errorMessage = 'Credenciales incorrectas o cuenta sin autorización.';
+            }
+        }
+    } elseif ($accion === 'logout') {
+        $_SESSION = [];
+        $parametrosCookie = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $parametrosCookie['path'],
+            'domain' => $parametrosCookie['domain'],
+            'secure' => $parametrosCookie['secure'],
+            'httponly' => $parametrosCookie['httponly'],
+            'samesite' => $parametrosCookie['samesite'] ?? 'Lax',
+        ]);
+        session_destroy();
+        header('Location: ' . $baseUrl . '/index.php');
+        exit;
+    } elseif ($accion === 'cambiar_estado_equipo') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        $serial = is_string($_POST['serial'] ?? null) ? trim($_POST['serial']) : '';
+        $cambio = is_string($_POST['cambio'] ?? null) ? $_POST['cambio'] : '';
+
+        try {
+            $actualizado = $equiposController->cambiarEstado($serial, $cambio);
+            $_SESSION['flash'] = $actualizado
+                ? [
+                    'tipo' => 'success',
+                    'mensaje' => $cambio === 'inactivar'
+                        ? 'El equipo quedó inactivo (Mantenimiento).'
+                        : 'El equipo quedó activo (Disponible).',
+                ]
+                : [
+                    'tipo' => 'error',
+                    'mensaje' => 'No se cambió el estado: el equipo no existe o ya no está en ese estado.',
+                ];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo actualizar el estado del equipo.',
+            ];
+        }
+
+        header('Location: ' . $baseUrl . '/index.php?pagina=equipos');
+        exit;
+    } elseif ($accion === 'importar_equipos') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        try {
+            $cantidad = $equiposController->importarArchivo($_FILES['archivo_csv'] ?? []);
+            $_SESSION['flash'] = [
+                'tipo' => 'success',
+                'mensaje' => "Se importaron {$cantidad} equipo(s) correctamente.",
+            ];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $mensaje = $error->getCode() === '23000'
+                ? 'No se importó el archivo: un serial o código de inventario ya existe.'
+                : 'No se pudo completar la importación. Revisa el archivo e inténtalo de nuevo.';
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $mensaje];
+        }
+
+        $destino = $_SESSION['flash']['tipo'] === 'error' ? 'importar_equipos' : 'equipos';
+        header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
+        exit;
+    }
+}
+
+if (isset($_GET['accion']) && $_GET['accion'] === 'plantilla_equipos') {
+    if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+        http_response_code(403);
+        exit('Debes iniciar sesión como instructor para descargar la plantilla.');
+    }
+
+    $equiposController->descargarPlantilla();
+    exit;
+}
+
+if (isset($_SESSION['usuario']) && ($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+    unset($_SESSION['usuario']);
+    $errorMessage = 'Tu cuenta no tiene acceso al panel del instructor.';
+}
+
+$estaAutenticado = ($_SESSION['usuario']['rol'] ?? '') === 'Instructor';
+$paginasPermitidas = ['equipos', 'importar_equipos', 'usuarios', 'prestamos', 'devoluciones', 'multas'];
+$paginaSolicitada = is_string($_GET['pagina'] ?? null) ? $_GET['pagina'] : 'equipos';
+$pagina = in_array($paginaSolicitada, $paginasPermitidas, true) ? $paginaSolicitada : 'equipos';
+$paginaActual = $pagina;
+$nombresModulos = [
+    'usuarios' => 'Usuarios',
+    'prestamos' => 'Préstamos',
+    'devoluciones' => 'Devoluciones',
+    'multas' => 'Multas',
+];
+$pageTitle = $estaAutenticado
+    ? (($pagina === 'importar_equipos' ? 'Importar equipos' : ($nombresModulos[$pagina] ?? 'Equipos')) . ' | Sistema de préstamo')
+    : 'Iniciar sesión | Sistema de préstamo';
+
+if ($estaAutenticado) {
+    try {
+        $datosEquipos = $equiposController->obtenerDatos();
+    } catch (PDOException $error) {
+        error_log($error->getMessage());
+        $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
+        $errorMessage = 'No se pudo cargar el inventario. Inténtalo nuevamente.';
+    }
+
+    $equipos = $datosEquipos['equipos'];
+    $referencias = $datosEquipos['referencias'];
+    require __DIR__ . '/app/views/layouts/header.php';
+    if ($pagina === 'importar_equipos') {
+        require __DIR__ . '/app/views/equipos/formulario.php';
+    } elseif (isset($nombresModulos[$pagina])) {
+        $nombreModulo = $nombresModulos[$pagina];
+        require __DIR__ . '/app/views/modulos/pendiente.php';
+    } else {
+        require __DIR__ . '/app/views/equipos/listar.php';
+    }
+} else {
+    require __DIR__ . '/app/views/layouts/header.php';
+    require __DIR__ . '/app/views/auth/login.php';
+}
+
+require __DIR__ . '/app/views/layouts/footer.php';
