@@ -11,6 +11,11 @@ final class PrestamoController
         return $this->prestamos->listar();
     }
 
+    public function obtenerReportes(): array
+    {
+        return $this->prestamos->obtenerReportes();
+    }
+
     public function obtenerOpcionesFormulario(): array
     {
         return $this->prestamos->obtenerOpcionesFormulario();

@@ -205,6 +205,48 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const formularioLogin = document.querySelector('[data-login-form]');
+    if (formularioLogin) {
+        const campoDocumento = formularioLogin.querySelector('#documento');
+        const mensajeDocumento = formularioLogin.querySelector('[data-validation-for="documento"]');
+        const mensajeContrasena = formularioLogin.querySelector('[data-validation-for="contrasena"]');
+
+        const validarCampo = (campo, mensaje) => {
+            const valor = campo.name === 'documento' ? campo.value.trim() : campo.value;
+            let error = '';
+
+            if (valor === '') {
+                error = campo.name === 'documento'
+                    ? 'Ingresa tu documento.'
+                    : 'Ingresa tu contraseña.';
+            } else if (campo.name === 'documento' && [...valor].length > 20) {
+                error = 'El documento no puede superar 20 caracteres.';
+            }
+
+            campo.setAttribute('aria-invalid', String(error !== ''));
+            mensaje.textContent = error;
+            return error === '';
+        };
+
+        const validaciones = [
+            [campoDocumento, mensajeDocumento],
+            [campoContrasena, mensajeContrasena],
+        ];
+
+        validaciones.forEach(([campo, mensaje]) => {
+            campo.addEventListener('input', () => validarCampo(campo, mensaje));
+            campo.addEventListener('blur', () => validarCampo(campo, mensaje));
+        });
+
+        formularioLogin.addEventListener('submit', (evento) => {
+            const validos = validaciones.map(([campo, mensaje]) => validarCampo(campo, mensaje));
+            if (validos.includes(false)) {
+                evento.preventDefault();
+                validaciones[validos.indexOf(false)][0].focus();
+            }
+        });
+    }
+
     const selectorArchivo = document.querySelector('[data-file-input]');
     const nombreArchivo = document.querySelector('[data-file-name]');
     const vistaPrevia = document.querySelector('[data-csv-preview]');

@@ -30,6 +30,7 @@ final class EquipoController
     {
         return [
             'equipos' => $this->equipos->listar(),
+            'reportes' => $this->equipos->obtenerReportes(),
             'referencias' => $this->equipos->obtenerReferenciasCsv(),
         ];
     }

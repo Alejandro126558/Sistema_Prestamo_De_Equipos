@@ -28,6 +28,17 @@ final class Prestamo
         return $consulta->fetchAll();
     }
 
+    public function obtenerReportes(): array
+    {
+        return $this->conexion->query(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(estado = 'Vigente'), 0) AS vigentes,
+                    COALESCE(SUM(estado = 'Vigente' AND fecha_hora_devolucion_prevista < NOW()), 0) AS vencidos,
+                    COALESCE(SUM(estado = 'Devuelto'), 0) AS devueltos
+             FROM prestamos"
+        )->fetch();
+    }
+
     public function obtenerOpcionesFormulario(): array
     {
         $aprendices = $this->conexion->query(
@@ -46,6 +57,7 @@ final class Prestamo
                    FROM prestamos AS p
                    INNER JOIN multas AS m ON m.id_prestamo = p.id_prestamo
                    WHERE p.documento_aprendiz = u.Id_usu
+                     AND LOWER(m.estado) = 'pendiente'
                )
              ORDER BY f.Ficha_forma, u.Apel_usu, u.nom_usu"
         )->fetchAll();
@@ -128,6 +140,7 @@ final class Prestamo
                  FROM prestamos AS p
                  INNER JOIN multas AS m ON m.id_prestamo = p.id_prestamo
                  WHERE p.documento_aprendiz = :documento
+                   AND LOWER(m.estado) = \'pendiente\'
                  LIMIT 1
                  FOR UPDATE'
             );

@@ -257,7 +257,19 @@ input {
 }
 
 .login-form > input[type="text"] {
-    margin-bottom: 24px;
+    margin-bottom: 0;
+}
+
+.field-validation {
+    display: block;
+    min-height: 15px;
+    margin: 4px 0 12px;
+    color: #a33434;
+    font-size: 11px;
+}
+
+.login-form input[aria-invalid="true"] {
+    border-color: #c84a4a;
 }
 
 .password-field {
@@ -417,6 +429,47 @@ input {
 
 .dashboard-heading {
     margin-bottom: 24px;
+}
+
+.report-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.report-card {
+    min-width: 0;
+    padding: 17px 18px;
+    border: 1px solid #e1e5ea;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.report-card p {
+    margin: 0;
+    color: #647080;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.report-card strong {
+    display: block;
+    overflow: hidden;
+    margin-top: 9px;
+    color: #263648;
+    font-size: 25px;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.report-card small {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4;
 }
 
 .eyebrow {
@@ -602,6 +655,45 @@ input {
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 20px;
+}
+
+.loan-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+    margin: 0 0 22px;
+    padding: 16px;
+    border-radius: 6px;
+    background: #f7f9fc;
+}
+
+.loan-summary dt {
+    color: #697585;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.loan-summary dd {
+    margin: 5px 0 0;
+    color: #303b48;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.return-form {
+    display: grid;
+    gap: 16px;
+}
+
+.return-form textarea {
+    width: 100%;
+    min-height: 100px;
+    padding: 10px;
+    border: 1px solid #cfd7e2;
+    border-radius: 5px;
+    font: inherit;
+    font-size: 13px;
+    resize: vertical;
 }
 
 .button:disabled {
@@ -817,6 +909,23 @@ td {
 
     .content-card {
         padding: 18px 15px;
+    }
+
+    .report-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+    }
+
+    .report-card {
+        padding: 14px 12px;
+    }
+
+    .report-card strong {
+        font-size: 22px;
+    }
+
+    .loan-summary {
+        grid-template-columns: 1fr;
     }
 
     .csv-form {

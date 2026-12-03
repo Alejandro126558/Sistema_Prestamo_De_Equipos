@@ -20,6 +20,16 @@
         <div class="alert alert-error" role="alert"><?= e($errorMessage) ?></div>
     <?php endif; ?>
 
+    <?php
+    $tarjetasReporte = [
+        ['titulo' => 'Usuarios registrados', 'valor' => $reportes['total'], 'detalle' => 'Total de cuentas'],
+        ['titulo' => 'Aprendices', 'valor' => $reportes['aprendices'], 'detalle' => 'Con rol de aprendiz'],
+        ['titulo' => 'Instructores', 'valor' => $reportes['instructores'], 'detalle' => 'Con rol de instructor'],
+        ['titulo' => 'Inactivos', 'valor' => $reportes['inactivos'], 'detalle' => 'Cuentas deshabilitadas'],
+    ];
+    require __DIR__ . '/../layouts/report-cards.php';
+    ?>
+
     <section class="content-card inventory-card" aria-labelledby="users-title">
         <div class="section-heading">
             <div>
@@ -71,6 +81,7 @@
                                         type="submit"
                                     ><?= $accionEstado === 'inactivar' ? 'Inactivar' : 'Activar' ?></button>
                                 </form>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                     </tbody>

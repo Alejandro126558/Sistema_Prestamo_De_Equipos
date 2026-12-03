@@ -23,6 +23,17 @@ final class Equipo
         return $consulta->fetchAll();
     }
 
+    public function obtenerReportes(): array
+    {
+        return $this->conexion->query(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(Estado_pc = 'Disponible'), 0) AS disponibles,
+                    COALESCE(SUM(Estado_pc = 'Prestado'), 0) AS prestados,
+                    COALESCE(SUM(Estado_pc = 'Mantenimiento'), 0) AS mantenimiento
+             FROM equipos"
+        )->fetch();
+    }
+
     public function cambiarEstado(string $serial, string $accion): bool
     {
         $transiciones = [
@@ -109,11 +120,11 @@ final class Equipo
             $estado = trim($equipo['Estado_pc']) ?: 'Disponible';
             $descripcion = trim($equipo['descripcion']);
 
-            if ($serial === '' || strlen($serial) > 100) {
+            if ($serial === '' || mb_strlen($serial, 'UTF-8') > 100) {
                 throw new InvalidArgumentException("Fila {$linea}: Serial_pc es obligatorio y admite hasta 100 caracteres.");
             }
 
-            if ($codigo === '' || strlen($codigo) > 30) {
+            if ($codigo === '' || mb_strlen($codigo, 'UTF-8') > 30) {
                 throw new InvalidArgumentException("Fila {$linea}: codigo_inventario es obligatorio y admite hasta 30 caracteres.");
             }
 

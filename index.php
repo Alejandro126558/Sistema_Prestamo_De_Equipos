@@ -14,10 +14,14 @@ require_once __DIR__ . '/app/CsvReader.php';
 require_once __DIR__ . '/app/models/Usuario.php';
 require_once __DIR__ . '/app/models/Equipo.php';
 require_once __DIR__ . '/app/models/Prestamo.php';
+require_once __DIR__ . '/app/models/Devolucion.php';
+require_once __DIR__ . '/app/models/Multa.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
 require_once __DIR__ . '/app/controllers/EquipoController.php';
 require_once __DIR__ . '/app/controllers/UsuarioController.php';
 require_once __DIR__ . '/app/controllers/PrestamoController.php';
+require_once __DIR__ . '/app/controllers/DevolucionController.php';
+require_once __DIR__ . '/app/controllers/MultaController.php';
 
 $baseUrl = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 if ($baseUrl === '.') {
@@ -36,6 +40,8 @@ $autenticacion = new AuthController(new Usuario($conexion));
 $equiposController = new EquipoController(new Equipo($conexion));
 $usuarioController = new UsuarioController(new Usuario($conexion));
 $prestamoController = new PrestamoController(new Prestamo($conexion));
+$devolucionController = new DevolucionController(new Devolucion($conexion));
+$multaController = new MultaController(new Multa($conexion));
 $csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 $errorMessage = '';
 $documento = '';
@@ -60,6 +66,8 @@ if ($metodoPost) {
 
         if ($documento === '' || $contrasena === '') {
             $errorMessage = 'Ingresa tu documento y tu contraseña.';
+        } elseif (mb_strlen($documento, 'UTF-8') > 20) {
+            $errorMessage = 'El documento no puede superar 20 caracteres.';
         } else {
             try {
                 $usuario = $autenticacion->iniciarSesion($documento, $contrasena);
@@ -207,6 +215,71 @@ if ($metodoPost) {
         $destino = $_SESSION['flash']['tipo'] === 'error' ? 'solicitar_prestamo' : 'prestamos';
         header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
         exit;
+    } elseif ($accion === 'registrar_devolucion') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        $idPrestamo = filter_var($_POST['id_prestamo'] ?? null, FILTER_VALIDATE_INT);
+        $condicion = is_string($_POST['condicion'] ?? null) ? trim($_POST['condicion']) : '';
+        $observaciones = is_string($_POST['observaciones'] ?? null) ? $_POST['observaciones'] : '';
+
+        try {
+            $resultado = $devolucionController->registrar(
+                $idPrestamo === false ? 0 : $idPrestamo,
+                $condicion,
+                $observaciones
+            );
+            $mensaje = "Devolución registrada. El equipo quedó en estado {$resultado['estado_equipo']}.";
+            if ($resultado['multa'] !== null) {
+                $mensaje .= ' Se generó una multa pendiente por $'
+                    . number_format((float) $resultado['multa']['valor'], 2, ',', '.') . '.';
+            }
+            $_SESSION['flash'] = ['tipo' => 'success', 'mensaje' => $mensaje];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo registrar la devolución. No se modificó el préstamo ni el equipo.',
+            ];
+        } catch (RuntimeException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        }
+
+        $destino = $_SESSION['flash']['tipo'] === 'error'
+            ? 'registrar_devolucion&id=' . (int) ($idPrestamo ?: 0)
+            : 'devoluciones';
+        header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
+        exit;
+    } elseif ($accion === 'registrar_pago_multa') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        $idMulta = filter_var($_POST['id_multa'] ?? null, FILTER_VALIDATE_INT);
+
+        try {
+            $registrada = $multaController->registrarPago($idMulta === false ? 0 : $idMulta);
+            $_SESSION['flash'] = $registrada
+                ? ['tipo' => 'success', 'mensaje' => 'El pago quedó registrado. El aprendiz ya puede solicitar un nuevo préstamo.']
+                : ['tipo' => 'error', 'mensaje' => 'La multa ya no está pendiente; no se modificó.'];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo registrar el pago de la multa.',
+            ];
+        }
+
+        header('Location: ' . $baseUrl . '/index.php?pagina=multas');
+        exit;
     } elseif ($accion === 'importar_equipos') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -288,6 +361,7 @@ $paginasPermitidas = [
     'prestamos',
     'solicitar_prestamo',
     'devoluciones',
+    'registrar_devolucion',
     'multas',
 ];
 $paginaSolicitada = is_string($_GET['pagina'] ?? null) ? $_GET['pagina'] : 'equipos';
@@ -300,6 +374,17 @@ $nombresModulos = [
     'multas' => 'Multas',
 ];
 $datosPrestamos = [];
+$reportesPrestamos = ['total' => 0, 'vigentes' => 0, 'vencidos' => 0, 'devueltos' => 0];
+$datosDevoluciones = [
+    'reportes' => ['total' => 0, 'hoy' => 0, 'buen_estado' => 0, 'con_novedad' => 0],
+    'pendientes' => [],
+    'devoluciones' => [],
+];
+$devolucionSeleccionada = null;
+$datosMultas = [
+    'reportes' => ['total' => 0, 'pendientes' => 0, 'pagadas' => 0, 'valor_pendiente' => 0],
+    'multas' => [],
+];
 $opcionesPrestamo = [
     'aprendices' => [],
     'equipos' => [],
@@ -310,6 +395,7 @@ $pageTitle = $estaAutenticado
         'importar_equipos' => 'Importar equipos',
         'importar_usuarios' => 'Importar usuarios',
         'solicitar_prestamo' => 'Solicitar préstamo',
+        'registrar_devolucion' => 'Recibir devolución',
         default => $nombresModulos[$pagina] ?? 'Equipos',
     } . ' | Sistema de préstamo')
     : 'Iniciar sesión | Sistema de préstamo';
@@ -320,15 +406,36 @@ if ($estaAutenticado) {
             $datosUsuarios = $usuarioController->obtenerDatos();
         } elseif ($pagina === 'prestamos') {
             $datosPrestamos = $prestamoController->obtenerListado();
+            $reportesPrestamos = $prestamoController->obtenerReportes();
         } elseif ($pagina === 'solicitar_prestamo') {
             $opcionesPrestamo = $prestamoController->obtenerOpcionesFormulario();
+        } elseif ($pagina === 'devoluciones') {
+            $datosDevoluciones = $devolucionController->obtenerDatos();
+        } elseif ($pagina === 'registrar_devolucion') {
+            $idSolicitado = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+            $devolucionSeleccionada = $devolucionController->obtenerPrestamoPendiente(
+                $idSolicitado === false ? 0 : (int) $idSolicitado
+            );
+            if ($devolucionSeleccionada === null) {
+                $errorMessage = 'El préstamo ya fue devuelto, no existe o no está disponible para recibir.';
+            }
+        } elseif ($pagina === 'multas') {
+            $datosMultas = $multaController->obtenerDatos();
         } else {
             $datosEquipos = $equiposController->obtenerDatos();
         }
     } catch (PDOException $error) {
         error_log($error->getMessage());
-        $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
-        $datosUsuarios = ['usuarios' => [], 'referencias' => ['roles' => [], 'formaciones' => []]];
+        $datosEquipos = [
+            'equipos' => [],
+            'reportes' => ['total' => 0, 'disponibles' => 0, 'prestados' => 0, 'mantenimiento' => 0],
+            'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []],
+        ];
+        $datosUsuarios = [
+            'usuarios' => [],
+            'reportes' => ['total' => 0, 'aprendices' => 0, 'instructores' => 0, 'inactivos' => 0],
+            'referencias' => ['roles' => [], 'formaciones' => []],
+        ];
         $errorMessage = 'No se pudo cargar la información del módulo. Inténtalo nuevamente.';
     }
 
@@ -337,26 +444,41 @@ if ($estaAutenticado) {
             $equipos = $datosEquipos['equipos'];
             $referencias = $datosEquipos['referencias'];
         require __DIR__ . '/app/views/equipos/formulario.php';
+        } elseif ($pagina === 'equipos') {
+            $equipos = $datosEquipos['equipos'];
+            $reportes = $datosEquipos['reportes'];
+            $referencias = $datosEquipos['referencias'];
+            require __DIR__ . '/app/views/equipos/listar.php';
         } elseif ($pagina === 'importar_usuarios') {
             $usuarios = $datosUsuarios['usuarios'];
             $referencias = $datosUsuarios['referencias'];
             require __DIR__ . '/app/views/usuarios/formulario.php';
         } elseif ($pagina === 'usuarios') {
             $usuarios = $datosUsuarios['usuarios'];
+            $reportes = $datosUsuarios['reportes'];
             require __DIR__ . '/app/views/usuarios/listar.php';
     } elseif ($pagina === 'prestamos') {
         $prestamos = $datosPrestamos;
+        $reportes = $reportesPrestamos;
         require __DIR__ . '/app/views/prestamos/listar.php';
     } elseif ($pagina === 'solicitar_prestamo') {
         $opciones = $opcionesPrestamo;
         require __DIR__ . '/app/views/prestamos/registrar.php';
+    } elseif ($pagina === 'devoluciones') {
+        $reportes = $datosDevoluciones['reportes'];
+        $pendientes = $datosDevoluciones['pendientes'];
+        $devoluciones = $datosDevoluciones['devoluciones'];
+        require __DIR__ . '/app/views/prestamos/devoluciones-listar.php';
+    } elseif ($pagina === 'registrar_devolucion') {
+        $prestamo = $devolucionSeleccionada;
+        require __DIR__ . '/app/views/prestamos/devolver.php';
+    } elseif ($pagina === 'multas') {
+        $reportes = $datosMultas['reportes'];
+        $multas = $datosMultas['multas'];
+        require __DIR__ . '/app/views/modulos/multas.php';
     } elseif (isset($nombresModulos[$pagina])) {
         $nombreModulo = $nombresModulos[$pagina];
         require __DIR__ . '/app/views/modulos/pendiente.php';
-    } else {
-            $equipos = $datosEquipos['equipos'];
-            $referencias = $datosEquipos['referencias'];
-        require __DIR__ . '/app/views/equipos/listar.php';
     }
 } else {
     require __DIR__ . '/app/views/layouts/header.php';

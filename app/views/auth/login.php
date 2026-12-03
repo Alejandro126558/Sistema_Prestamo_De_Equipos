@@ -9,7 +9,7 @@
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= e($baseUrl) ?>/index.php" class="login-form">
+        <form method="post" action="<?= e($baseUrl) ?>/index.php" class="login-form" data-login-form novalidate>
             <input type="hidden" name="accion" value="login">
             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
 
@@ -21,8 +21,12 @@
                 value="<?= e($documento) ?>"
                 placeholder="Ingrese su documento"
                 autocomplete="username"
+                maxlength="20"
+                aria-describedby="documento-error"
+                aria-invalid="false"
                 required
             >
+            <small class="field-validation" id="documento-error" data-validation-for="documento" aria-live="polite"></small>
 
             <label for="contrasena">Contraseña</label>
             <div class="password-field">
@@ -32,6 +36,8 @@
                     name="contrasena"
                     placeholder="Ingrese su contraseña"
                     autocomplete="current-password"
+                    aria-describedby="contrasena-error"
+                    aria-invalid="false"
                     required
                 >
                 <button
@@ -47,6 +53,7 @@
                     </svg>
                 </button>
             </div>
+            <small class="field-validation" id="contrasena-error" data-validation-for="contrasena" aria-live="polite"></small>
 
             <button type="submit" class="button button-primary login-submit">Ingresar</button>
         </form>

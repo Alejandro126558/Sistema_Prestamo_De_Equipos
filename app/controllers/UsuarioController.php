@@ -30,6 +30,7 @@ final class UsuarioController
     {
         return [
             'usuarios' => $this->usuarios->listar(),
+            'reportes' => $this->usuarios->obtenerReportes(),
             'referencias' => $this->usuarios->obtenerReferenciasCsv(),
         ];
     }

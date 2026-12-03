@@ -20,6 +20,16 @@
         <div class="alert alert-error" role="alert"><?= e($errorMessage) ?></div>
     <?php endif; ?>
 
+    <?php
+    $tarjetasReporte = [
+        ['titulo' => 'Equipos registrados', 'valor' => $reportes['total'], 'detalle' => 'Total en el inventario'],
+        ['titulo' => 'Disponibles', 'valor' => $reportes['disponibles'], 'detalle' => 'Listos para préstamo'],
+        ['titulo' => 'Prestados', 'valor' => $reportes['prestados'], 'detalle' => 'En uso por aprendices'],
+        ['titulo' => 'En mantenimiento', 'valor' => $reportes['mantenimiento'], 'detalle' => 'No disponibles para préstamo'],
+    ];
+    require __DIR__ . '/../layouts/report-cards.php';
+    ?>
+
     <section class="content-card inventory-card" aria-labelledby="inventory-title">
         <div class="section-heading">
             <div>

@@ -47,6 +47,7 @@ $estaAutenticado = isset($_SESSION['usuario']);
             'importar_equipos' => 'equipos',
             'importar_usuarios' => 'usuarios',
             'solicitar_prestamo' => 'prestamos',
+            'registrar_devolucion' => 'devoluciones',
             default => $paginaActual,
         };
         ?>

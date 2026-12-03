@@ -20,6 +20,18 @@ final class Usuario
         return $consulta->fetchAll();
     }
 
+    public function obtenerReportes(): array
+    {
+        return $this->conexion->query(
+            "SELECT COUNT(*) AS total,
+                    COALESCE(SUM(r.nombre_rol = 'Aprendiz'), 0) AS aprendices,
+                    COALESCE(SUM(r.nombre_rol = 'Instructor'), 0) AS instructores,
+                    COALESCE(SUM(u.Id_estado_usu = 'Inactivo'), 0) AS inactivos
+             FROM usuario AS u
+             INNER JOIN roles AS r ON r.id_rol = u.Rol_usu"
+        )->fetch();
+    }
+
     public function obtenerReferenciasCsv(): array
     {
         return [
@@ -152,15 +164,15 @@ final class Usuario
             $rol = filter_var($usuario['Rol_usu'], FILTER_VALIDATE_INT);
             $estado = trim($usuario['Id_estado_usu']) ?: 'Activo';
 
-            if ($documento === '' || strlen($documento) > 20) {
+            if ($documento === '' || mb_strlen($documento, 'UTF-8') > 20) {
                 throw new InvalidArgumentException("Fila {$linea}: Id_usu es obligatorio y admite hasta 20 caracteres.");
             }
 
-            if ($nombre === '' || strlen($nombre) > 120) {
+            if ($nombre === '' || mb_strlen($nombre, 'UTF-8') > 120) {
                 throw new InvalidArgumentException("Fila {$linea}: nom_usu es obligatorio y admite hasta 120 caracteres.");
             }
 
-            if (strlen($apellido) > 120) {
+            if (mb_strlen($apellido, 'UTF-8') > 120) {
                 throw new InvalidArgumentException("Fila {$linea}: Apel_usu admite hasta 120 caracteres.");
             }
 
@@ -173,7 +185,7 @@ final class Usuario
 
             if (
                 $correo !== ''
-                && (strlen($correo) > 150 || filter_var($correo, FILTER_VALIDATE_EMAIL) === false)
+                && (mb_strlen($correo, 'UTF-8') > 150 || filter_var($correo, FILTER_VALIDATE_EMAIL) === false)
             ) {
                 throw new InvalidArgumentException("Fila {$linea}: correo_usu no es un correo válido o supera 150 caracteres.");
             }
