@@ -1,3 +1,6 @@
+<?php
+// Vista temporal para módulos que todavía no tienen una pantalla funcional.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

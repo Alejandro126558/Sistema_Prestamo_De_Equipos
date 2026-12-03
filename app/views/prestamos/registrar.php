@@ -1,3 +1,6 @@
+<?php
+// Formulario de alta con aprendices elegibles, equipos disponibles y fecha mínima calculada.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

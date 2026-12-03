@@ -1,4 +1,5 @@
 <?php
+// Layout superior compartido: título, navegación y acciones de sesión del usuario autenticado.
 $pageTitle = $pageTitle ?? 'Sistema de préstamo de equipos';
 $estaAutenticado = isset($_SESSION['usuario']);
 ?>
@@ -50,6 +51,7 @@ $estaAutenticado = isset($_SESSION['usuario']);
             'registrar_devolucion' => 'devoluciones',
             default => $paginaActual,
         };
+        // Las subpáginas conservan resaltado el módulo principal al que pertenecen.
         ?>
         <div class="app-layout">
             <aside class="sidebar" aria-label="Módulos del sistema">

@@ -1,3 +1,6 @@
+<?php
+// Formulario de importación de usuarios con sus referencias válidas y la vista previa del CSV.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>
@@ -6,7 +9,7 @@
             <p class="page-description">Registra usuarios cargando un archivo CSV con la estructura del documento.</p>
         </div>
         <a class="button button-outline" href="<?= e($baseUrl) ?>/index.php?accion=plantilla_usuarios">
-            Descargar plantilla CSV
+            Descargar CSV con datos actuales
         </a>
     </div>
 
@@ -53,6 +56,7 @@
         </form>
 
         <div class="csv-guidance">
+            <p><strong>Descarga:</strong> el CSV incluye los usuarios registrados al momento de descargarlo. Es una copia de los datos actuales; si se vuelve a importar, el sistema rechazará los registros que ya existan.</p>
             <p><strong>Qué valida el sistema:</strong> archivo CSV de hasta 2 MB y 500 filas; encabezados requeridos, filas con el mismo número de columnas, documentos no repetidos en el archivo ni ya registrados, roles existentes y fichas existentes cuando se indiquen.</p>
             <p><strong>Valores:</strong> Id_usu (máximo 20 caracteres), nom_usu (máximo 120) y Rol_usu son obligatorios. Apel_usu puede quedar vacío; ficha_usu y correo_usu también (si se escribe un correo, debe ser válido y no superar 150 caracteres). Id_estado_usu puede quedar vacío (se asigna Activo) o ser Activo/Inactivo.</p>
             <p><strong>Importante:</strong> todos los encabezados deben estar presentes aunque el valor de un campo sea opcional. Los aprendices se registran para identificarlos en el módulo de préstamos y no necesitan contraseña para este proceso; el acceso al panel está reservado al instructor.</p>

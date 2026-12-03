@@ -1,3 +1,6 @@
+<?php
+// Reutiliza el mismo diseño de tarjetas en los reportes de todos los módulos.
+?>
 <section class="report-grid" aria-label="Reportes del módulo">
     <?php foreach ($tarjetasReporte as $tarjeta): ?>
         <article class="report-card">

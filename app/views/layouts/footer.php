@@ -1,4 +1,7 @@
-    <?php if (isset($_SESSION['usuario'])): ?>
+    <?php
+    // Cierra los contenedores que abre el encabezado y carga el JavaScript compartido.
+    if (isset($_SESSION['usuario'])):
+    ?>
             </div>
         </div>
     <?php endif; ?>

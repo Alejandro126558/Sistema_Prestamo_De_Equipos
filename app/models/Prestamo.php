@@ -1,11 +1,14 @@
 <?php
 
+/** Gestiona consultas y transiciones del ciclo de vida de los préstamos. */
 final class Prestamo
 {
+    /** Conserva la conexión PDO para consultar y actualizar préstamos y equipos. */
     public function __construct(private PDO $conexion)
     {
     }
 
+    /** Lista préstamos con los datos del aprendiz, equipo y multa asociada. */
     public function listar(): array
     {
         $consulta = $this->conexion->query(
@@ -28,6 +31,7 @@ final class Prestamo
         return $consulta->fetchAll();
     }
 
+    /** Calcula totales de vigentes, vencidos y devueltos para el panel. */
     public function obtenerReportes(): array
     {
         return $this->conexion->query(
@@ -39,6 +43,7 @@ final class Prestamo
         )->fetch();
     }
 
+    /** Selecciona solo aprendices habilitados y equipos actualmente disponibles. */
     public function obtenerOpcionesFormulario(): array
     {
         $aprendices = $this->conexion->query(
@@ -84,6 +89,7 @@ final class Prestamo
         ];
     }
 
+    /** Revalida elegibilidad y disponibilidad dentro de una transacción antes de prestar. */
     public function registrar(string $documentoAprendiz, string $serialEquipo, string $fechaDevolucion, string $documentoInstructor): int
     {
         $documentoAprendiz = trim($documentoAprendiz);
@@ -111,6 +117,7 @@ final class Prestamo
         try {
             $this->conexion->beginTransaction();
 
+            // El bloqueo y las consultas posteriores evitan aceptar selecciones que ya cambiaron.
             $consultaAprendiz = $this->conexion->prepare(
                 "SELECT u.Id_usu, u.ficha_usu
                  FROM usuario AS u
@@ -149,6 +156,7 @@ final class Prestamo
                 throw new InvalidArgumentException('El aprendiz tiene una multa registrada y no puede solicitar otro préstamo.');
             }
 
+            // Se bloquea el equipo hasta actualizar su estado y crear el préstamo.
             $consultaEquipo = $this->conexion->prepare(
                 "SELECT Serial_pc
                  FROM equipos

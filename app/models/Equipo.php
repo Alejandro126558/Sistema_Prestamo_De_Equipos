@@ -1,11 +1,14 @@
 <?php
 
+/** Consulta y administra equipos, incluyendo la validación de sus importaciones CSV. */
 final class Equipo
 {
+    /** Conserva la conexión PDO usada por las consultas del inventario. */
     public function __construct(private PDO $conexion)
     {
     }
 
+    /** Lista los equipos y los nombres asociados a sus referencias. */
     public function listar(): array
     {
         $consulta = $this->conexion->query(
@@ -23,6 +26,18 @@ final class Equipo
         return $consulta->fetchAll();
     }
 
+    /** Devuelve las columnas exactas del CSV con el estado actual del inventario. */
+    public function obtenerFilasPlantilla(): array
+    {
+        return $this->conexion->query(
+            'SELECT Serial_pc, Tipo_pc, Model_pc, Id_ambiente,
+                    codigo_inventario, Estado_pc, descripcion
+             FROM equipos
+             ORDER BY codigo_inventario'
+        )->fetchAll();
+    }
+
+    /** Cuenta equipos por estado para las tarjetas del módulo. */
     public function obtenerReportes(): array
     {
         return $this->conexion->query(
@@ -34,6 +49,7 @@ final class Equipo
         )->fetch();
     }
 
+    /** Aplica solo las transiciones permitidas entre Disponible y Mantenimiento. */
     public function cambiarEstado(string $serial, string $accion): bool
     {
         $transiciones = [
@@ -60,6 +76,7 @@ final class Equipo
         return $consulta->rowCount() === 1;
     }
 
+    /** Obtiene los identificadores de tipos, modelos y ambientes válidos para un CSV. */
     public function obtenerReferenciasCsv(): array
     {
         return [
@@ -80,6 +97,7 @@ final class Equipo
         ];
     }
 
+    /** Valida referencias, estados y duplicados antes de insertar cualquier equipo. */
     public function importar(array $filas): int
     {
         if ($filas === []) {
@@ -149,6 +167,7 @@ final class Equipo
                 );
             }
 
+            // La comparación normalizada también detecta diferencias solo de mayúsculas.
             $serialNormalizado = strtolower($serial);
             $codigoNormalizado = strtolower($codigo);
             if (isset($seriales[$serialNormalizado])) {

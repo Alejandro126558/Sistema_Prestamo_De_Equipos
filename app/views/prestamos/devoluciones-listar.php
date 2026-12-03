@@ -1,3 +1,6 @@
+<?php
+// Combina las devoluciones pendientes con el historial y sus métricas de recepción.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

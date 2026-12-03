@@ -1,3 +1,6 @@
+<?php
+// Formulario público de acceso; recibe el mensaje del servidor y el documento previamente enviado.
+?>
 <main class="main-content login-main">
     <section class="login-card" aria-labelledby="login-title">
         <h1 id="login-title">Iniciar sesión</h1>

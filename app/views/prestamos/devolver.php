@@ -1,3 +1,6 @@
+<?php
+// Formulario de recepción para un préstamo vigente; maneja también el caso de préstamo no disponible.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

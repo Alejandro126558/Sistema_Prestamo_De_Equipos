@@ -1,3 +1,6 @@
+<?php
+// Formulario de importación; usa referencias válidas y el token CSRF preparados por el enrutador.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>
@@ -6,7 +9,7 @@
             <p class="page-description">Registra equipos cargando un archivo CSV.</p>
         </div>
         <a class="button button-outline" href="<?= e($baseUrl) ?>/index.php?accion=plantilla_equipos">
-            Descargar plantilla CSV
+            Descargar CSV con datos actuales
         </a>
     </div>
 
@@ -53,6 +56,7 @@
         </form>
 
         <div class="csv-guidance">
+            <p><strong>Descarga:</strong> el CSV incluye los equipos registrados al momento de descargarlo. Es una copia de los datos actuales; si se vuelve a importar, el sistema rechazará los registros que ya existan.</p>
             <p><strong>Qué valida el sistema:</strong> archivo CSV de hasta 2 MB y 500 filas; encabezados requeridos, filas con el mismo número de columnas, serial y código de inventario no repetidos en el archivo ni registrados previamente, tipo y modelo existentes, y ambiente existente cuando se indique.</p>
             <p><strong>Valores:</strong> serial, código de inventario, tipo y modelo son obligatorios. Id_ambiente y descripcion pueden quedar vacíos. Estado_pc puede quedar vacío (se asigna Disponible) o ser Disponible/Mantenimiento. No se puede importar un equipo como Prestado.</p>
             <p><strong>Importante:</strong> todos los encabezados deben estar presentes aunque el valor de un campo sea opcional. Se aceptan separadores coma y punto y coma.</p>

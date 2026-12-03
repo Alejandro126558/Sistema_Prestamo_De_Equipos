@@ -1,11 +1,14 @@
 <?php
 
+/** Consulta las multas y registra sus pagos de forma segura ante solicitudes concurrentes. */
 final class Multa
 {
+    /** Conserva la conexión PDO usada por las consultas de multas. */
     public function __construct(private PDO $conexion)
     {
     }
 
+    /** Calcula cantidades pendientes, pagadas y el valor adeudado. */
     public function obtenerReportes(): array
     {
         return $this->conexion->query(
@@ -17,6 +20,7 @@ final class Multa
         )->fetch();
     }
 
+    /** Lista multas con la información de la persona, formación y equipo prestado. */
     public function listar(): array
     {
         return $this->conexion->query(
@@ -34,6 +38,7 @@ final class Multa
         )->fetchAll();
     }
 
+    /** Marca como pagada solo una multa pendiente y evita registrar pagos repetidos. */
     public function registrarPago(int $idMulta): bool
     {
         if ($idMulta < 1) {
@@ -62,6 +67,7 @@ final class Multa
                 return false;
             }
 
+            // La fila permanece bloqueada hasta confirmar el cambio de estado.
             $actualizar = $this->conexion->prepare(
                 "UPDATE multas SET estado = 'Pagada'
                  WHERE id_multa = :id AND LOWER(estado) = 'pendiente'"

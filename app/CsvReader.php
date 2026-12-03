@@ -1,7 +1,9 @@
 <?php
 
+/** Valida cargas CSV y convierte sus registros a filas con campos normalizados. */
 final class CsvReader
 {
+    /** Comprueba que el archivo sea una carga HTTP válida y no supere 2 MB. */
     public static function validarCarga(array $archivo): string
     {
         if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
@@ -23,6 +25,7 @@ final class CsvReader
         return $archivo['tmp_name'];
     }
 
+    /** Lee el CSV, reconoce coma o punto y coma y verifica su estructura básica. */
     public static function leer(string $ruta, array $mapaColumnas, int $maxFilas, string $entidad): array
     {
         $archivo = fopen($ruta, 'rb');
@@ -38,6 +41,7 @@ final class CsvReader
                 throw new InvalidArgumentException('El archivo CSV está vacío.');
             }
 
+            // Se usa el separador más frecuente en la primera fila, donde están los encabezados.
             $separador = substr_count($primeraLinea, ';') > substr_count($primeraLinea, ',')
                 ? ';'
                 : ',';
@@ -50,6 +54,7 @@ final class CsvReader
 
             $encabezados = array_map(
                 static function ($encabezado): string {
+                    // Elimina el BOM de Excel y normaliza los nombres para comparar sin distinguir mayúsculas.
                     $encabezado = preg_replace('/^\xEF\xBB\xBF/', '', (string) $encabezado);
 
                     return strtolower(trim($encabezado));
@@ -76,6 +81,7 @@ final class CsvReader
             while (($valores = fgetcsv($archivo, 0, $separador, '"', '')) !== false) {
                 $numeroFila++;
 
+                // Se ignoran líneas vacías, pero se rechazan filas con columnas faltantes o adicionales.
                 if ($valores === [null] || (count($valores) === 1 && trim((string) $valores[0]) === '')) {
                     continue;
                 }

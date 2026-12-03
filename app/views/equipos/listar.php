@@ -1,3 +1,6 @@
+<?php
+// Presenta el inventario, sus indicadores y las acciones disponibles para cada estado de equipo.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+// Punto de entrada: inicia una sesión segura antes de procesar acciones o vistas.
 session_set_cookie_params([
     'httponly' => true,
     'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
@@ -23,6 +24,7 @@ require_once __DIR__ . '/app/controllers/PrestamoController.php';
 require_once __DIR__ . '/app/controllers/DevolucionController.php';
 require_once __DIR__ . '/app/controllers/MultaController.php';
 
+// Calcula la ruta base para que enlaces y redirecciones funcionen en subdirectorios.
 $baseUrl = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 if ($baseUrl === '.') {
     $baseUrl = '';
@@ -42,6 +44,8 @@ $usuarioController = new UsuarioController(new Usuario($conexion));
 $prestamoController = new PrestamoController(new Prestamo($conexion));
 $devolucionController = new DevolucionController(new Devolucion($conexion));
 $multaController = new MultaController(new Multa($conexion));
+
+// El token se comparte con los formularios y se renueva al iniciar sesión.
 $csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 $errorMessage = '';
 $documento = '';
@@ -52,6 +56,7 @@ $accion = $_POST['accion'] ?? '';
 $metodoPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 
 if ($metodoPost) {
+    // Ninguna acción POST se procesa si el token no coincide con la sesión actual.
     $tokenEnviado = is_string($_POST['csrf_token'] ?? null) ? $_POST['csrf_token'] : '';
 
     if (!hash_equals($csrfToken, $tokenEnviado)) {
@@ -78,6 +83,7 @@ if ($metodoPost) {
             }
 
             if ($usuario !== null) {
+                // Cambiar el ID y el token reduce el riesgo de fijación de sesión.
                 session_regenerate_id(true);
                 $_SESSION['usuario'] = $usuario;
                 $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -86,6 +92,7 @@ if ($metodoPost) {
             }
 
             if ($errorMessage === '') {
+                // El mensaje no distingue entre documento desconocido, contraseña o estado de cuenta.
                 $errorMessage = 'Credenciales incorrectas o cuenta sin autorización.';
             }
         }
@@ -103,6 +110,7 @@ if ($metodoPost) {
         session_destroy();
         header('Location: ' . $baseUrl . '/index.php');
         exit;
+    // Las acciones administrativas solo se ejecutan para una sesión de instructor.
     } elseif ($accion === 'cambiar_estado_equipo') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -174,6 +182,7 @@ if ($metodoPost) {
 
         header('Location: ' . $baseUrl . '/index.php?pagina=usuarios');
         exit;
+    // Cada operación de préstamo o devolución vuelve a validar los datos en su modelo.
     } elseif ($accion === 'registrar_prestamo') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -280,6 +289,7 @@ if ($metodoPost) {
 
         header('Location: ' . $baseUrl . '/index.php?pagina=multas');
         exit;
+    // Las importaciones validan el archivo y sus filas antes de iniciar la inserción.
     } elseif ($accion === 'importar_equipos') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -333,6 +343,7 @@ if ($metodoPost) {
     }
 }
 
+// Las descargas de CSV también requieren el rol instructor y siempre consultan datos actuales.
 if (isset($_GET['accion']) && in_array($_GET['accion'], ['plantilla_equipos', 'plantilla_usuarios'], true)) {
     if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
         http_response_code(403);
@@ -352,6 +363,7 @@ if (isset($_SESSION['usuario']) && ($_SESSION['usuario']['rol'] ?? '') !== 'Inst
     $errorMessage = 'Tu cuenta no tiene acceso al panel del instructor.';
 }
 
+// Se limita el enrutamiento a páginas conocidas; los módulos requieren instructor activo.
 $estaAutenticado = ($_SESSION['usuario']['rol'] ?? '') === 'Instructor';
 $paginasPermitidas = [
     'equipos',
@@ -400,6 +412,7 @@ $pageTitle = $estaAutenticado
     } . ' | Sistema de préstamo')
     : 'Iniciar sesión | Sistema de préstamo';
 
+// Consulta únicamente los datos necesarios para la página elegida.
 if ($estaAutenticado) {
     try {
         if (in_array($pagina, ['usuarios', 'importar_usuarios'], true)) {
@@ -439,6 +452,7 @@ if ($estaAutenticado) {
         $errorMessage = 'No se pudo cargar la información del módulo. Inténtalo nuevamente.';
     }
 
+    // El enrutador entrega a cada vista las variables que espera y el layout compartido.
     require __DIR__ . '/app/views/layouts/header.php';
     if ($pagina === 'importar_equipos') {
             $equipos = $datosEquipos['equipos'];

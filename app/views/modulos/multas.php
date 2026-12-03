@@ -1,3 +1,6 @@
+<?php
+// Muestra métricas y multas; solo permite registrar el pago cuando el estado aún es Pendiente.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

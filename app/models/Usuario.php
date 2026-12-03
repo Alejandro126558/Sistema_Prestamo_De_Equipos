@@ -1,11 +1,14 @@
 <?php
 
+/** Accede a los usuarios y aplica sus reglas de importación y autenticación. */
 final class Usuario
 {
+    /** Conserva la conexión PDO compartida por los modelos. */
     public function __construct(private PDO $conexion)
     {
     }
 
+    /** Lista usuarios con su rol y, si existe, la formación asociada. */
     public function listar(): array
     {
         $consulta = $this->conexion->query(
@@ -20,6 +23,18 @@ final class Usuario
         return $consulta->fetchAll();
     }
 
+    /** Devuelve solo las columnas que acepta la importación CSV de usuarios. */
+    public function obtenerFilasPlantilla(): array
+    {
+        return $this->conexion->query(
+            'SELECT Id_usu, nom_usu, Apel_usu, ficha_usu, correo_usu,
+                    Rol_usu, Id_estado_usu
+             FROM usuario
+             ORDER BY Apel_usu, nom_usu'
+        )->fetchAll();
+    }
+
+    /** Calcula los totales y estados que alimentan las tarjetas de reportes. */
     public function obtenerReportes(): array
     {
         return $this->conexion->query(
@@ -32,6 +47,7 @@ final class Usuario
         )->fetch();
     }
 
+    /** Obtiene los roles y formaciones válidos para mostrar junto al importador. */
     public function obtenerReferenciasCsv(): array
     {
         return [
@@ -44,6 +60,7 @@ final class Usuario
         ];
     }
 
+    /** Cambia el estado del usuario sin permitir desactivar al actor ni al último instructor. */
     public function cambiarEstado(string $documento, string $accion, string $documentoActor): bool
     {
         $transiciones = [
@@ -74,6 +91,7 @@ final class Usuario
 
             $instructoresActivos = [];
             if ($accion === 'inactivar') {
+                // El bloqueo evita que dos solicitudes desactiven simultáneamente a todos los instructores.
                 $consultaInstructores = $this->conexion->query(
                     "SELECT u.Id_usu
                      FROM usuario AS u
@@ -132,6 +150,7 @@ final class Usuario
         }
     }
 
+    /** Valida todos los registros antes de insertarlos en una sola transacción. */
     public function importar(array $filas): int
     {
         if ($filas === []) {
@@ -198,6 +217,7 @@ final class Usuario
                 throw new InvalidArgumentException("Fila {$linea}: Id_estado_usu debe ser Activo o Inactivo.");
             }
 
+            // Se normaliza para detectar documentos repetidos sin distinguir mayúsculas.
             $documentoNormalizado = strtolower($documento);
             if (isset($documentos[$documentoNormalizado])) {
                 throw new InvalidArgumentException("Fila {$linea}: Id_usu está repetido dentro del CSV.");
@@ -244,6 +264,7 @@ final class Usuario
         );
 
         try {
+            // Si falla una fila, se revierte la carga completa para evitar importaciones parciales.
             $this->conexion->beginTransaction();
 
             foreach ($usuariosValidados as $usuario) {
@@ -262,6 +283,7 @@ final class Usuario
         return count($usuariosValidados);
     }
 
+    /** Permite el acceso solo a cuentas activas con rol de instructor y contraseña válida. */
     public function autenticar(string $documento, string $contrasena): ?array
     {
         $consulta = $this->conexion->prepare(

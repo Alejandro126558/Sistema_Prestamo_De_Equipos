@@ -1,3 +1,6 @@
+<?php
+// Muestra usuarios, indicadores y formularios protegidos para activar o inactivar cuentas.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>

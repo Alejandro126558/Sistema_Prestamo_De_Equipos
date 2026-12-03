@@ -1,3 +1,4 @@
+// Interacciones compartidas: vista previa CSV, validación del acceso y controles de formularios.
 const camposCsv = {
     equipos: [
         { nombre: 'Serial_pc', obligatorio: true },
@@ -19,10 +20,12 @@ const camposCsv = {
     ],
 };
 
+/** Cuenta apariciones respetando caracteres Unicode completos. */
 function contarCaracter(texto, caracter) {
     return [...texto].filter((actual) => actual === caracter).length;
 }
 
+/** Elige coma o punto y coma según los encabezados de la primera línea. */
 function detectarSeparador(texto) {
     const primeraLinea = texto.split(/\r\n|\r|\n/, 1)[0];
     return contarCaracter(primeraLinea, ';') > contarCaracter(primeraLinea, ',')
@@ -30,6 +33,7 @@ function detectarSeparador(texto) {
         : ',';
 }
 
+/** Convierte texto CSV en filas y respeta separadores y saltos de línea entre comillas. */
 function leerFilasCsv(texto, separador) {
     const filas = [];
     let fila = [];
@@ -40,6 +44,7 @@ function leerFilasCsv(texto, separador) {
         const caracter = texto[indice];
 
         if (entreComillas) {
+            // Dos comillas consecutivas dentro de un campo representan una comilla literal.
             if (caracter === '"' && texto[indice + 1] === '"') {
                 valor += '"';
                 indice += 1;
@@ -80,12 +85,14 @@ function leerFilasCsv(texto, separador) {
     return filas;
 }
 
+/** Crea una celda usando texto plano para no interpretar valores del CSV como HTML. */
 function crearCelda(fila, texto, etiqueta = 'td') {
     const celda = document.createElement(etiqueta);
     celda.textContent = texto;
     fila.append(celda);
 }
 
+/** Lee localmente el CSV y muestra los encabezados reconocidos y una fila de ejemplo. */
 function actualizarVistaPreviaCsv(archivo, vistaPrevia, detalles) {
     const estado = vistaPrevia.querySelector('[data-preview-status]');
     const contenedorTabla = vistaPrevia.querySelector('[data-preview-table-wrap]');
@@ -115,6 +122,7 @@ function actualizarVistaPreviaCsv(archivo, vistaPrevia, detalles) {
         return;
     }
 
+    // Esta vista previa es orientativa; la validación definitiva se realiza en el servidor.
     archivo.text()
         .then((contenido) => {
             const tipo = vistaPrevia.dataset.csvKind;
@@ -190,6 +198,7 @@ function actualizarVistaPreviaCsv(archivo, vistaPrevia, detalles) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Permite alternar la visibilidad de la contraseña sin cambiar su valor.
     const botonVisibilidad = document.querySelector('[data-toggle-password]');
     const campoContrasena = document.querySelector('#contrasena');
 
@@ -205,6 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Valida campos locales en tiempo real; las credenciales se comprueban en el servidor.
     const formularioLogin = document.querySelector('[data-login-form]');
     if (formularioLogin) {
         const campoDocumento = formularioLogin.querySelector('#documento');
@@ -247,6 +257,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Al cambiar el archivo, actualiza el nombre y reconstruye su vista previa.
     const selectorArchivo = document.querySelector('[data-file-input]');
     const nombreArchivo = document.querySelector('[data-file-name]');
     const vistaPrevia = document.querySelector('[data-csv-preview]');

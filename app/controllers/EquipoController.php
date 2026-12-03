@@ -1,7 +1,9 @@
 <?php
 
+/** Adapta las solicitudes del módulo de equipos a las operaciones del modelo. */
 final class EquipoController
 {
+    /** Orden de columnas usado por la exportación y compatible con el importador. */
     private const ENCABEZADOS_PLANTILLA = [
         'Serial_pc',
         'Tipo_pc',
@@ -22,10 +24,12 @@ final class EquipoController
         'descripcion' => 'descripcion',
     ];
 
+    /** Recibe el modelo que consulta y actualiza el inventario. */
     public function __construct(private Equipo $equipos)
     {
     }
 
+    /** Reúne registros, reportes y catálogos que necesita la vista de equipos. */
     public function obtenerDatos(): array
     {
         return [
@@ -35,6 +39,7 @@ final class EquipoController
         ];
     }
 
+    /** Valida la solicitud de estado antes de delegar la transición al modelo. */
     public function cambiarEstado(string $serial, string $accion): bool
     {
         if ($serial === '') {
@@ -44,6 +49,7 @@ final class EquipoController
         return $this->equipos->cambiarEstado($serial, $accion);
     }
 
+    /** Valida el archivo, interpreta sus filas y delega las reglas al modelo. */
     public function importarArchivo(array $archivo): int
     {
         $rutaCsv = CsvReader::validarCarga($archivo);
@@ -52,15 +58,38 @@ final class EquipoController
         return $this->equipos->importar($filas);
     }
 
+    /** Descarga un CSV con los equipos registrados en el momento de la solicitud. */
     public function descargarPlantilla(): void
     {
+        $equipos = $this->equipos->obtenerFilasPlantilla();
+
         header('Content-Type: text/csv; charset=UTF-8');
         header('Content-Disposition: attachment; filename="plantilla_equipos.csv"');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
 
         $salida = fopen('php://output', 'wb');
+        if ($salida === false) {
+            throw new RuntimeException('No se pudo generar el archivo CSV de equipos.');
+        }
+
         fwrite($salida, "\xEF\xBB\xBF");
-        fputcsv($salida, self::ENCABEZADOS_PLANTILLA, ';');
-        fclose($salida);
+        try {
+            if (fputcsv($salida, self::ENCABEZADOS_PLANTILLA, ';', '"', '', "\r\n") === false) {
+                throw new RuntimeException('No se pudieron escribir los encabezados del CSV de equipos.');
+            }
+
+            foreach ($equipos as $equipo) {
+                $fila = array_map(
+                    static fn (string $campo): mixed => $equipo[$campo] ?? '',
+                    self::ENCABEZADOS_PLANTILLA
+                );
+                if (fputcsv($salida, $fila, ';', '"', '', "\r\n") === false) {
+                    throw new RuntimeException('No se pudieron escribir los registros actuales de equipos.');
+                }
+            }
+        } finally {
+            fclose($salida);
+        }
     }
 
 }

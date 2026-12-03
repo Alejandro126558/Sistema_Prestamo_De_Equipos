@@ -1,13 +1,16 @@
 <?php
 
+/** Registra recepciones, cambia el estado del equipo y calcula multas por retraso. */
 final class Devolucion
 {
     private const CONDICIONES = ['Bueno', 'Dañado', 'Incompleto'];
 
+    /** Conserva la conexión PDO para agrupar la recepción y sus cambios relacionados. */
     public function __construct(private PDO $conexion)
     {
     }
 
+    /** Busca préstamos vigentes que todavía esperan la devolución del equipo. */
     public function listarPendientes(): array
     {
         return $this->conexion->query(
@@ -27,6 +30,7 @@ final class Devolucion
         )->fetchAll();
     }
 
+    /** Devuelve el historial de recepciones con equipo, aprendiz y multa asociada. */
     public function listar(): array
     {
         return $this->conexion->query(
@@ -48,6 +52,7 @@ final class Devolucion
         )->fetchAll();
     }
 
+    /** Calcula las métricas históricas y del día para las tarjetas del módulo. */
     public function obtenerReportes(): array
     {
         return $this->conexion->query(
@@ -59,6 +64,7 @@ final class Devolucion
         )->fetch();
     }
 
+    /** Recupera los datos de un préstamo solo si continúa vigente. */
     public function obtenerPrestamoPendiente(int $idPrestamo): ?array
     {
         if ($idPrestamo < 1) {
@@ -86,6 +92,7 @@ final class Devolucion
         return $prestamo ?: null;
     }
 
+    /** Registra la devolución completa y revierte todos los cambios si una operación falla. */
     public function registrar(int $idPrestamo, string $condicion, string $observaciones = ''): array
     {
         if ($idPrestamo < 1) {
@@ -208,6 +215,7 @@ final class Devolucion
         }
     }
 
+    /** Separa el retraso por día hábil y fin de semana para aplicar cada tarifa. */
     private function calcularMulta(
         string $fechaPrevista,
         string $fechaRecepcion,
@@ -227,6 +235,7 @@ final class Devolucion
         $cursor = $inicio;
 
         while ($cursor < $fin) {
+            // Cada tramo termina al acabar el día, para clasificar correctamente fines de semana.
             $limiteDia = $cursor->modify('tomorrow')->setTime(0, 0);
             $siguiente = $limiteDia < $fin ? $limiteDia : $fin;
             $segundos = $siguiente->getTimestamp() - $cursor->getTimestamp();

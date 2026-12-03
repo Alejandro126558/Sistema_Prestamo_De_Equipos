@@ -1,3 +1,6 @@
+<?php
+// Tabla de préstamos y sus indicadores; los datos se entregan desde PrestamoController.
+?>
 <main class="main-content dashboard-main">
     <div class="dashboard-heading">
         <div>
