@@ -10,10 +10,12 @@ session_set_cookie_params([
 session_start();
 
 require_once __DIR__ . '/app/helpers.php';
+require_once __DIR__ . '/app/CsvReader.php';
 require_once __DIR__ . '/app/models/Usuario.php';
 require_once __DIR__ . '/app/models/Equipo.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
 require_once __DIR__ . '/app/controllers/EquipoController.php';
+require_once __DIR__ . '/app/controllers/UsuarioController.php';
 
 $baseUrl = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/index.php')), '/');
 if ($baseUrl === '.') {
@@ -30,6 +32,7 @@ try {
 
 $autenticacion = new AuthController(new Usuario($conexion));
 $equiposController = new EquipoController(new Equipo($conexion));
+$usuarioController = new UsuarioController(new Usuario($conexion));
 $csrfToken = $_SESSION['csrf_token'] ??= bin2hex(random_bytes(32));
 $errorMessage = '';
 $documento = '';
@@ -123,6 +126,43 @@ if ($metodoPost) {
 
         header('Location: ' . $baseUrl . '/index.php?pagina=equipos');
         exit;
+    } elseif ($accion === 'cambiar_estado_usuario') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        $documentoUsuario = is_string($_POST['documento'] ?? null) ? trim($_POST['documento']) : '';
+        $documentoActor = is_string($_SESSION['usuario']['documento'] ?? null)
+            ? $_SESSION['usuario']['documento']
+            : '';
+        $cambio = is_string($_POST['cambio'] ?? null) ? $_POST['cambio'] : '';
+
+        try {
+            $actualizado = $usuarioController->cambiarEstado($documentoUsuario, $cambio, $documentoActor);
+            $_SESSION['flash'] = $actualizado
+                ? [
+                    'tipo' => 'success',
+                    'mensaje' => $cambio === 'inactivar'
+                        ? 'El usuario quedó inactivo.'
+                        : 'El usuario quedó activo.',
+                ]
+                : [
+                    'tipo' => 'error',
+                    'mensaje' => 'No se cambió el estado: el usuario no existe o ya no está en ese estado.',
+                ];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo actualizar el estado del usuario.',
+            ];
+        }
+
+        header('Location: ' . $baseUrl . '/index.php?pagina=usuarios');
+        exit;
     } elseif ($accion === 'importar_equipos') {
         if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
             http_response_code(403);
@@ -148,16 +188,45 @@ if ($metodoPost) {
         $destino = $_SESSION['flash']['tipo'] === 'error' ? 'importar_equipos' : 'equipos';
         header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
         exit;
+    } elseif ($accion === 'importar_usuarios') {
+        if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
+            http_response_code(403);
+            exit('No tienes autorización para realizar esta acción.');
+        }
+
+        try {
+            $cantidad = $usuarioController->importarArchivo($_FILES['archivo_csv'] ?? []);
+            $_SESSION['flash'] = [
+                'tipo' => 'success',
+                'mensaje' => "Se importaron {$cantidad} usuario(s) correctamente.",
+            ];
+        } catch (InvalidArgumentException $error) {
+            $_SESSION['flash'] = ['tipo' => 'error', 'mensaje' => $error->getMessage()];
+        } catch (PDOException $error) {
+            error_log($error->getMessage());
+            $_SESSION['flash'] = [
+                'tipo' => 'error',
+                'mensaje' => 'No se pudo completar la importación de usuarios. Revisa el archivo e inténtalo de nuevo.',
+            ];
+        }
+
+        $destino = $_SESSION['flash']['tipo'] === 'error' ? 'importar_usuarios' : 'usuarios';
+        header('Location: ' . $baseUrl . '/index.php?pagina=' . $destino);
+        exit;
     }
 }
 
-if (isset($_GET['accion']) && $_GET['accion'] === 'plantilla_equipos') {
+if (isset($_GET['accion']) && in_array($_GET['accion'], ['plantilla_equipos', 'plantilla_usuarios'], true)) {
     if (($_SESSION['usuario']['rol'] ?? '') !== 'Instructor') {
         http_response_code(403);
-        exit('Debes iniciar sesión como instructor para descargar la plantilla.');
+        exit('Debes iniciar sesión como instructor para descargar una plantilla.');
     }
 
-    $equiposController->descargarPlantilla();
+    if ($_GET['accion'] === 'plantilla_usuarios') {
+        $usuarioController->descargarPlantilla();
+    } else {
+        $equiposController->descargarPlantilla();
+    }
     exit;
 }
 
@@ -167,7 +236,15 @@ if (isset($_SESSION['usuario']) && ($_SESSION['usuario']['rol'] ?? '') !== 'Inst
 }
 
 $estaAutenticado = ($_SESSION['usuario']['rol'] ?? '') === 'Instructor';
-$paginasPermitidas = ['equipos', 'importar_equipos', 'usuarios', 'prestamos', 'devoluciones', 'multas'];
+$paginasPermitidas = [
+    'equipos',
+    'importar_equipos',
+    'usuarios',
+    'importar_usuarios',
+    'prestamos',
+    'devoluciones',
+    'multas',
+];
 $paginaSolicitada = is_string($_GET['pagina'] ?? null) ? $_GET['pagina'] : 'equipos';
 $pagina = in_array($paginaSolicitada, $paginasPermitidas, true) ? $paginaSolicitada : 'equipos';
 $paginaActual = $pagina;
@@ -178,27 +255,45 @@ $nombresModulos = [
     'multas' => 'Multas',
 ];
 $pageTitle = $estaAutenticado
-    ? (($pagina === 'importar_equipos' ? 'Importar equipos' : ($nombresModulos[$pagina] ?? 'Equipos')) . ' | Sistema de préstamo')
+    ? (match ($pagina) {
+        'importar_equipos' => 'Importar equipos',
+        'importar_usuarios' => 'Importar usuarios',
+        default => $nombresModulos[$pagina] ?? 'Equipos',
+    } . ' | Sistema de préstamo')
     : 'Iniciar sesión | Sistema de préstamo';
 
 if ($estaAutenticado) {
     try {
-        $datosEquipos = $equiposController->obtenerDatos();
+        if (in_array($pagina, ['usuarios', 'importar_usuarios'], true)) {
+            $datosUsuarios = $usuarioController->obtenerDatos();
+        } else {
+            $datosEquipos = $equiposController->obtenerDatos();
+        }
     } catch (PDOException $error) {
         error_log($error->getMessage());
-        $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
+            $datosEquipos = ['equipos' => [], 'referencias' => ['tipos' => [], 'modelos' => [], 'ambientes' => []]];
+            $datosUsuarios = ['usuarios' => [], 'referencias' => ['roles' => [], 'formaciones' => []]];
         $errorMessage = 'No se pudo cargar el inventario. Inténtalo nuevamente.';
     }
 
-    $equipos = $datosEquipos['equipos'];
-    $referencias = $datosEquipos['referencias'];
     require __DIR__ . '/app/views/layouts/header.php';
     if ($pagina === 'importar_equipos') {
+            $equipos = $datosEquipos['equipos'];
+            $referencias = $datosEquipos['referencias'];
         require __DIR__ . '/app/views/equipos/formulario.php';
+        } elseif ($pagina === 'importar_usuarios') {
+            $usuarios = $datosUsuarios['usuarios'];
+            $referencias = $datosUsuarios['referencias'];
+            require __DIR__ . '/app/views/usuarios/formulario.php';
+        } elseif ($pagina === 'usuarios') {
+            $usuarios = $datosUsuarios['usuarios'];
+            require __DIR__ . '/app/views/usuarios/listar.php';
     } elseif (isset($nombresModulos[$pagina])) {
         $nombreModulo = $nombresModulos[$pagina];
         require __DIR__ . '/app/views/modulos/pendiente.php';
     } else {
+            $equipos = $datosEquipos['equipos'];
+            $referencias = $datosEquipos['referencias'];
         require __DIR__ . '/app/views/equipos/listar.php';
     }
 } else {

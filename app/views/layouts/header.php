@@ -43,7 +43,11 @@ $estaAutenticado = isset($_SESSION['usuario']);
             'devoluciones' => 'Devoluciones',
             'multas' => 'Multas',
         ];
-        $moduloActivo = $paginaActual === 'importar_equipos' ? 'equipos' : $paginaActual;
+        $moduloActivo = match ($paginaActual) {
+            'importar_equipos' => 'equipos',
+            'importar_usuarios' => 'usuarios',
+            default => $paginaActual,
+        };
         ?>
         <div class="app-layout">
             <aside class="sidebar" aria-label="Módulos del sistema">

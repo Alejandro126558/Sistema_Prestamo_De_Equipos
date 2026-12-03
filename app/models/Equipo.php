@@ -138,16 +138,18 @@ final class Equipo
                 );
             }
 
-            if (isset($seriales[$serial])) {
+            $serialNormalizado = strtolower($serial);
+            $codigoNormalizado = strtolower($codigo);
+            if (isset($seriales[$serialNormalizado])) {
                 throw new InvalidArgumentException("Fila {$linea}: el serial está repetido dentro del CSV.");
             }
 
-            if (isset($codigos[$codigo])) {
+            if (isset($codigos[$codigoNormalizado])) {
                 throw new InvalidArgumentException("Fila {$linea}: el código de inventario está repetido dentro del CSV.");
             }
 
-            $seriales[$serial] = true;
-            $codigos[$codigo] = true;
+            $seriales[$serialNormalizado] = $linea;
+            $codigos[$codigoNormalizado] = $linea;
             $equiposValidados[] = [
                 'serial' => $serial,
                 'tipo' => $tipo,
@@ -157,6 +159,32 @@ final class Equipo
                 'estado' => $estado,
                 'descripcion' => $descripcion === '' ? null : $descripcion,
             ];
+        }
+
+        $serialesCsv = array_column($equiposValidados, 'serial');
+        $codigosCsv = array_column($equiposValidados, 'codigo');
+        $marcadoresSeriales = implode(',', array_fill(0, count($serialesCsv), '?'));
+        $marcadoresCodigos = implode(',', array_fill(0, count($codigosCsv), '?'));
+        $existentesConsulta = $this->conexion->prepare(
+            "SELECT Serial_pc, codigo_inventario
+             FROM equipos
+             WHERE Serial_pc IN ({$marcadoresSeriales})
+                OR codigo_inventario IN ({$marcadoresCodigos})"
+        );
+        $existentesConsulta->execute(array_merge($serialesCsv, $codigosCsv));
+
+        foreach ($existentesConsulta->fetchAll() as $existente) {
+            $serialNormalizado = strtolower($existente['Serial_pc']);
+            if (isset($seriales[$serialNormalizado])) {
+                $linea = $seriales[$serialNormalizado];
+                throw new InvalidArgumentException("Fila {$linea}: el serial ya está registrado.");
+            }
+
+            $codigoNormalizado = strtolower($existente['codigo_inventario']);
+            if (isset($codigos[$codigoNormalizado])) {
+                $linea = $codigos[$codigoNormalizado];
+                throw new InvalidArgumentException("Fila {$linea}: el código de inventario ya está registrado.");
+            }
         }
 
         $insertar = $this->conexion->prepare(
